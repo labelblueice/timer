@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Countdown Timer + World Clock</title>
+  <style>
+    :root {
+      --bg: #0f1221;
+      --card: #171b2f;
+      --text: #e9ecff;
+      --accent: #6c8cff;
+      --danger: #ff6b6b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 22px;
+    }
+    .app {
+      width: min(980px, 96vw);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      align-items: center;
+    }
+    .card {
+      background: var(--card);
+      padding: 34px;
+      border-radius: 20px;
+      width: min(640px, 96vw);
+      box-shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+    h1 { margin: 0 0 20px; font-size: 34px; text-align: center; }
+
+    .world-clocks {
+      width: min(980px, 96vw);
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 12px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+    }
+    .clock {
+      background: #10142a;
+      border: 1px solid #2a3152;
+      border-radius: 12px;
+      padding: 12px 14px;
+      min-width: 168px;
+      flex: 0 0 auto;
+    }
+    .clock .label {
+      font-size: 13px;
+      opacity: 0.8;
+      margin-bottom: 4px;
+    }
+    .clock .time {
+      font-size: 20px;
+      font-weight: 600;
+    }
+
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    label { font-size: 16px; opacity: 0.8; }
+    input {
+      width: 100%;
+      padding: 14px 16px;
+      font-size: 24px;
+      border-radius: 12px;
+      border: 1px solid #2a3152;
+      background: #10142a;
+      color: var(--text);
+    }
+    button {
+      margin-top: 16px;
+      width: 100%;
+      padding: 14px;
+      font-size: 22px;
+      font-weight: 600;
+      border: 0;
+      border-radius: 12px;
+      background: var(--accent);
+      color: white;
+      cursor: pointer;
+    }
+    button.secondary { background: #2a3152; }
+    .display {
+      margin: 26px 0 14px;
+      text-align: center;
+      font-size: clamp(58px, 10vw, 92px);
+      letter-spacing: 2px;
+      font-weight: 700;
+    }
+    .done { color: var(--danger); }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+    @media (max-width: 640px) {
+      .card {
+        padding: 24px;
+      }
+      h1 {
+        font-size: 28px;
+      }
+      label {
+        font-size: 14px;
+      }
+      input {
+        font-size: 20px;
+      }
+      button {
+        font-size: 19px;
+      }
+      .clock {
+        min-width: 150px;
+      }
+      .clock .time {
+        font-size: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="world-clocks" id="worldClocks">
+      <!-- clocks injected by JS -->
+    </div>
+
+    <div class="card">
+      <h1>Countdown Timer</h1>
+      <div class="row">
+        <div>
+          <label>Minutes</label>
+          <input id="minutes" type="number" min="0" value="1">
+        </div>
+        <div>
+          <label>Seconds</label>
+          <input id="seconds" type="number" min="0" max="59" value="0">
+        </div>
+      </div>
+
+      <div class="display" id="display">01:00</div>
+
+      <div class="actions">
+        <button id="startBtn">Start</button>
+        <button id="resetBtn" class="secondary">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <audio id="beepAudio" src="beep.ogg" preload="auto"></audio>
+
+  <script>
+    // ----- World Clock -----
+    const zones = [
+      { label: "Local", timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      { label: "UTC", timeZone: "UTC" },
+      { label: "New York", timeZone: "America/New_York" },
+      { label: "London", timeZone: "Europe/London" },
+      { label: "Tokyo", timeZone: "Asia/Tokyo" },
+    ];
+
+    const worldClocksEl = document.getElementById("worldClocks");
+
+    function renderClocks() {
+      worldClocksEl.innerHTML = zones.map((z, i) => `
+        <div class="clock" id="clock-${i}">
+          <div class="label">${z.label}</div>
+          <div class="time">--:--:--</div>
+        </div>
+      `).join("");
+    }
+
+    function updateClocks() {
+      zones.forEach((z, i) => {
+        const now = new Date();
+        const time = new Intl.DateTimeFormat([], {
+          timeZone: z.timeZone,
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        }).format(now);
+        const el = document.querySelector(`#clock-${i} .time`);
+        if (el) el.textContent = time;
+      });
+    }
+
+    renderClocks();
+    updateClocks();
+    setInterval(updateClocks, 1000);
+
+    // ----- Countdown Timer -----
+    const minutesEl = document.getElementById('minutes');
+    const secondsEl = document.getElementById('seconds');
+    const displayEl = document.getElementById('display');
+    const startBtn = document.getElementById('startBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const beepAudio = document.getElementById('beepAudio');
+
+    let timerId = null;
+    let remaining = 0;
+
+    function formatTime(totalSeconds) {
+      const m = Math.floor(totalSeconds / 60);
+      const s = totalSeconds % 60;
+      return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    }
+
+    function updateDisplay() {
+      displayEl.textContent = formatTime(remaining);
+      displayEl.classList.toggle('done', remaining === 0);
+    }
+
+    function beep() {
+      beepAudio.volume = 1;
+      beepAudio.currentTime = 0;
+      beepAudio.play().catch(() => {
+        // Audio playback may be blocked until user interaction.
+      });
+
+      // Layer a second instance for a stronger alarm effect.
+      const extraBeep = beepAudio.cloneNode();
+      extraBeep.volume = 1;
+      extraBeep.play().catch(() => {
+        // Ignore blocked autoplay for the layered sound.
+      });
+    }
+
+    function startTimer() {
+      const mins = Math.max(0, parseInt(minutesEl.value || 0, 10));
+      const secs = Math.max(0, Math.min(59, parseInt(secondsEl.value || 0, 10)));
+
+      remaining = mins * 60 + secs;
+      updateDisplay();
+
+      if (remaining === 0) return;
+
+      if (timerId) clearInterval(timerId);
+      timerId = setInterval(() => {
+        remaining -= 1;
+        updateDisplay();
+        if (remaining <= 0) {
+          clearInterval(timerId);
+          timerId = null;
+          remaining = 0;
+          updateDisplay();
+          beep();
+        }
+      }, 1000);
+    }
+
+    function resetTimer() {
+      if (timerId) clearInterval(timerId);
+      timerId = null;
+      remaining = (parseInt(minutesEl.value || 0, 10) * 60) +
+                  Math.min(59, parseInt(secondsEl.value || 0, 10));
+      updateDisplay();
+    }
+
+    minutesEl.addEventListener('input', resetTimer);
+    secondsEl.addEventListener('input', resetTimer);
+    startBtn.addEventListener('click', startTimer);
+    resetBtn.addEventListener('click', resetTimer);
+
+    resetTimer();
+  </script>
+</body>
+</html>
